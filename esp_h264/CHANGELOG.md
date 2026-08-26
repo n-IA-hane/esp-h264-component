@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- Added an option to prefer SPIRAM for the HW encoder deblocking buffer
+
 ### Fixes
 
 - Allocated the HW deblocking buffer from non-encrypted PSRAM when supported

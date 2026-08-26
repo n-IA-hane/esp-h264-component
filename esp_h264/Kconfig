@@ -29,4 +29,13 @@ menu "ESP H264 Configuration"
         help
             The second task priority for H264 decoder task.
 
+    config ESP_H264_HW_ENCODER_PREFER_DB_SPIRAM
+        bool "Prefer SPIRAM for the hardware encoder deblocking buffer"
+        depends on IDF_TARGET_ESP32P4 && SPIRAM
+        default n
+        help
+            Prefer SPIRAM for the hardware encoder deblocking buffer, with
+            internal memory as a fallback. This preserves internal memory on
+            applications that run the encoder alongside other DMA workloads.
+
 endmenu
