@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024-2025 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2024-2026 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -496,6 +496,11 @@ static inline void h264_ll_set_roi_cfg(volatile h264_ctrl_regs_t *ctrl, uint8_t 
     ctrl->no_roi_region_qp_offset.no_roi_region_qp = none_roi_qp;
 }
 
+static inline int8_t h264_ll_sign_extend7(uint32_t val)
+{
+    return (int8_t)(((val & 0x7Fu) ^ 0x40u) - 0x40u);
+}
+
 /**
  * @brief  Get range of interesting (ROI) mode
  *
@@ -509,7 +514,7 @@ static inline void h264_ll_set_roi_cfg(volatile h264_ctrl_regs_t *ctrl, uint8_t 
 static inline void h264_ll_get_roi_cfg(volatile h264_ctrl_regs_t *ctrl, uint8_t *mode, int8_t *none_roi_qp)
 {
     *mode = ctrl->roi_config.roi_mode;
-    *none_roi_qp = ctrl->no_roi_region_qp_offset.no_roi_region_qp;
+    *none_roi_qp = h264_ll_sign_extend7(ctrl->no_roi_region_qp_offset.no_roi_region_qp);
 }
 
 /**
@@ -686,6 +691,37 @@ static inline uint32_t h264_ll_get_mvm_data_len(h264_dev_t *h264)
 static inline uint32_t h264_ll_get_coded_len(h264_dev_t *h264)
 {
     return h264->frame_code_length.frame_code_length;
+}
+
+/** Magic written to debug_dma_sel (not in REGDMA) to detect TOP PD / HW reset */
+#define H264_LL_TOP_PD_CANARY  0xA5U
+
+/**
+ * @brief  Arm the TOP-PD canary in debug_dma_sel
+ *
+ * `debug_dma_sel` is a debug DMA-select (reset 0, unused by encode). After TOP
+ * PD REGDMA does not restore it, so the register reads 0; without TOP PD the
+ * magic remains.
+ *
+ * @param  h264  H.264 peripheral address
+ */
+static inline void h264_ll_arm_top_pd_canary(h264_dev_t *h264)
+{
+    h264->debug_dma_sel.val = H264_LL_TOP_PD_CANARY;
+}
+
+/**
+ * @brief  Return true if debug_dma_sel no longer holds the TOP-PD canary
+ *
+ * @param  h264  H.264 peripheral address
+ *
+ * @return
+ *       - true   Register reset to 0 (TOP PD or sys_rst_pulse)
+ *       - false  Canary still present
+ */
+static inline bool h264_ll_top_pd_lost(h264_dev_t *h264)
+{
+    return h264->debug_dma_sel.val != H264_LL_TOP_PD_CANARY;
 }
 
 #if HAL_CONFIG(CHIP_SUPPORT_MIN_REV) < 300

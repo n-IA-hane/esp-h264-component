@@ -1,10 +1,34 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 ### Features
 
-- Added an option to prefer SPIRAM for the HW encoder deblocking buffer
+- Added ESP32-P4 hardware encoder examples: dual-stream PPA scale-down (`hw_dual_enc_ppa_gen`), two-generator dual encode (`hw_dual_enc_two_gen`), and single-stream ROI (`hw_roi_encode`)
+- Added `esp_h264_enc_dual_process_one()` to support one-by-one dual encode (without waiting for both to finish), and example `hw_dual_enc_ppa_one`
+- Added HW encoder (P4) light-sleep REGDMA retention (`h264_sleep_retention_*`, gated by `H264_USE_RETENTION_LINK`). After TOP PD a non-REGDMA canary (`debug_dma_sel`) forces the next encode to IDR
+
+### Fixes
+
+- Used `esp_flash_encryption_enabled()` below IDF 6.0.1. `esp_efuse_is_flash_encryption_enabled()` is only declared from 6.0.1, so IDF 6.0.0 failed to compile
+- Request `MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA` for HW encoder buffers the DMA touches (`db_tmp`, reference, deblock, descriptors). On ESP32-P4, RTC RAM and SPM are internal but not DMA-reachable; allocating them there used to corrupt every P frame until the next IDR without an error
+- Free a dual-encoder parameter handle when a later DMA allocation fails, and reject input, output, and MV buffers that are not DMA-reachable
+- Aligned encoder buffers to `esp_cache_get_alignment(caps)` (P4 INTERNAL L1 64 B, SPIRAM L2 128 B) and invalidated the CPU-written slice-header line before DMA, so GOP=1 I-frames are not corrupted when a SPIRAM output slot is only 64-byte aligned. M2C expand uses the line of that address, not the PSRAM line on INTERNAL pointers
+- Sign-extended 7-bit `none_roi_delta_qp` on get so negative deltas round-trip
+- Fixed software decoder recovery after a corrupted slice header could dereference an empty DPB output entry
+
+## 1.4.1
+
+### Fixes
+
+- Fixed SW encoder YUV cache allocating 16 frames instead of one 16-byte-aligned I420 buffer (`calloc_prefer` `n` vs alignment)
+
+## 1.4.0
+
+### Features
+
+- Added ESP32-S31 PIE assembly-optimized library support
+- Added ESP32-P4 prebuilt library support for two chip revisions and HWLP acceleration
 
 ### Fixes
 
